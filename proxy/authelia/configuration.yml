@@ -1,0 +1,71 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# NexWatch — Authelia SSO Configuration
+# Docs: https://www.authelia.com/configuration/
+#
+# For v1 (single-tenant, internal team), we use the file-based user database.
+# Users are defined in users_database.yml in this same directory.
+# ─────────────────────────────────────────────────────────────────────────────
+
+theme: dark
+
+server:
+  host: 0.0.0.0
+  port: 9091
+  path: ""
+
+log:
+  level: warn
+
+# ── Secrets ─────────────────────────────────────────────────────────────────
+# Loaded from environment variables set in docker-compose.yml
+jwt_secret: "{{ env "AUTHELIA_JWT_SECRET" }}"
+
+# ── Default redirection ──────────────────────────────────────────────────────
+default_redirection_url: https://${DOMAIN}/
+
+# ── Session ─────────────────────────────────────────────────────────────────
+session:
+  name: nexwatch_session
+  domain: ${DOMAIN}
+  same_site: lax
+  secret: "{{ env "AUTHELIA_SESSION_SECRET" }}"
+  expiration: 12h
+  inactivity: 2h
+
+# ── Storage (SQLite — simple for single-instance) ────────────────────────────
+storage:
+  encryption_key: "{{ env "AUTHELIA_STORAGE_ENCRYPTION_KEY" }}"
+  local:
+    path: /data/db.sqlite3
+
+# ── User database ────────────────────────────────────────────────────────────
+authentication_backend:
+  file:
+    path: /config/users_database.yml
+    password:
+      algorithm: argon2id
+      iterations: 1
+      parallelism: 8
+      memory: 65536
+      key_length: 32
+      salt_length: 16
+
+# ── Access control ───────────────────────────────────────────────────────────
+# Default policy: deny everything unless a rule allows it.
+access_control:
+  default_policy: deny
+  rules:
+    # Allow all authenticated users access to the whole product
+    - domain: ${DOMAIN}
+      policy: one_factor
+
+# ── Notifier (for password reset and 2FA) ───────────────────────────────────
+notifier:
+  smtp:
+    host: "{{ env "AUTHELIA_NOTIFIER_SMTP_HOST" }}"
+    port: "{{ env "AUTHELIA_NOTIFIER_SMTP_PORT" }}"
+    username: "{{ env "AUTHELIA_NOTIFIER_SMTP_USERNAME" }}"
+    password: "{{ env "AUTHELIA_NOTIFIER_SMTP_PASSWORD" }}"
+    sender: "{{ env "AUTHELIA_NOTIFIER_SMTP_SENDER" }}"
+    disable_starttls: false
+    disable_require_plain_text_emails: false

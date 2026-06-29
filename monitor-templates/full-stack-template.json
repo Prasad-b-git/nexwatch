@@ -1,0 +1,89 @@
+{
+  "version": "1.0.0",
+  "_comment": "NexWatch monitor template — replace SERVER_NAME, ODOO_DOMAIN, SERVER_IP before importing",
+  "monitors": [
+    {
+      "name": "SERVER_NAME — Odoo Web",
+      "description": "Odoo login page returns HTTP 200 with keyword",
+      "type": "http",
+      "url": "https://ODOO_DOMAIN/web/login",
+      "method": "GET",
+      "maxredirects": 5,
+      "accepted_statuscodes": ["200"],
+      "keyword": "Odoo",
+      "keyword_type": "keyword",
+      "interval": 60,
+      "retryInterval": 30,
+      "maxretries": 3,
+      "timeout": 30,
+      "ignoreTls": false,
+      "upsideDown": false,
+      "notificationIDList": [],
+      "tags": ["odoo", "SERVER_NAME"]
+    },
+    {
+      "name": "SERVER_NAME — nginx HTTPS (443)",
+      "description": "TCP reachability check for nginx on port 443",
+      "type": "tcp",
+      "hostname": "SERVER_IP",
+      "port": 443,
+      "interval": 60,
+      "retryInterval": 30,
+      "maxretries": 3,
+      "timeout": 10,
+      "notificationIDList": [],
+      "tags": ["nginx", "SERVER_NAME"]
+    },
+    {
+      "name": "SERVER_NAME — nginx HTTP (80)",
+      "description": "TCP reachability check for nginx on port 80 (redirect)",
+      "type": "tcp",
+      "hostname": "SERVER_IP",
+      "port": 80,
+      "interval": 120,
+      "retryInterval": 60,
+      "maxretries": 2,
+      "timeout": 10,
+      "notificationIDList": [],
+      "tags": ["nginx", "SERVER_NAME"]
+    },
+    {
+      "name": "SERVER_NAME — PostgreSQL (5432)",
+      "description": "TCP reachability check for PostgreSQL. Note: Postgres should NOT be internet-facing; this check works because Uptime Kuma runs from the monitoring server on your internal network or via the server IP that should be firewalled.",
+      "type": "tcp",
+      "hostname": "SERVER_IP",
+      "port": 5432,
+      "interval": 60,
+      "retryInterval": 30,
+      "maxretries": 3,
+      "timeout": 10,
+      "notificationIDList": [],
+      "tags": ["postgres", "SERVER_NAME"]
+    },
+    {
+      "name": "SERVER_NAME — Odoo Longpoll (8072)",
+      "description": "TCP check for Odoo longpolling port used by live chat and bus",
+      "type": "tcp",
+      "hostname": "SERVER_IP",
+      "port": 8072,
+      "interval": 120,
+      "retryInterval": 60,
+      "maxretries": 2,
+      "timeout": 10,
+      "notificationIDList": [],
+      "tags": ["odoo", "SERVER_NAME"]
+    },
+    {
+      "name": "SERVER_NAME — Ping",
+      "description": "ICMP ping to verify host is reachable at network level",
+      "type": "ping",
+      "hostname": "SERVER_IP",
+      "interval": 60,
+      "retryInterval": 30,
+      "maxretries": 3,
+      "timeout": 10,
+      "notificationIDList": [],
+      "tags": ["ping", "SERVER_NAME"]
+    }
+  ]
+}

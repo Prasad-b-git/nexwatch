@@ -1,0 +1,10 @@
+version: "3"
+agent:
+  authtoken: ${NGROK_AUTHTOKEN}
+tunnels:
+  portal:
+    proto: http
+    addr: host.docker.internal:5000
+  agent:
+    proto: tcp
+    addr: host.docker.internal:45876

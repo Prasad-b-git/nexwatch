@@ -1,0 +1,188 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# NexWatch — Central Monitoring Server
+# docker-compose.yml
+#
+# Services:
+#   nginx          – reverse proxy + HTTPS termination (Let's Encrypt via certbot)
+#   authelia       – SSO / single-login (OIDC + forward-auth)
+#   beszel         – infrastructure metrics hub (Go + PocketBase)
+#   uptime-kuma    – HTTP/TCP/ping uptime checks (Node.js)
+#   uptime-bridge  – Socket.IO → REST bridge for the overview page
+#   overview       – unified landing page (nginx static)
+#   certbot        – TLS certificate renewal
+#
+# Usage:
+#   1. Copy .env.example -> .env and fill in every value.
+#   2. docker compose up -d
+#   3. Follow RUNBOOK.md for first-run setup.
+#
+# All engine ports are INTERNAL only (no public bind). Only nginx:80/443 are
+# published. Never expose beszel:8090 or uptime-kuma:3001 directly.
+# ─────────────────────────────────────────────────────────────────────────────
+
+version: "3.9"
+
+networks:
+  nexwatch:
+    driver: bridge
+    # Internal-only; no host access except via nginx
+    internal: false
+
+volumes:
+  beszel-data:
+  kuma-data:
+  authelia-data:
+  nginx-certs:
+  nginx-webroot:
+
+# ── Services ──────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Nginx (reverse proxy + HTTPS) ─────────────────────────────────────────
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: nexwatch-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./proxy/conf.d:/etc/nginx/conf.d:ro
+      - nginx-certs:/etc/letsencrypt:ro
+      - nginx-webroot:/var/www/certbot:ro
+      # Branded overview page served from the container
+      - ./overview/index.html:/usr/share/nginx/html/index.html:ro
+      - ./branding/icon.svg:/usr/share/nginx/html/icon.svg:ro
+    depends_on:
+      - beszel
+      - uptime-kuma
+      - uptime-bridge
+      - authelia
+    networks:
+      - nexwatch
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ── Certbot (TLS certificate renewal) ─────────────────────────────────────
+  certbot:
+    image: certbot/certbot:latest
+    container_name: nexwatch-certbot
+    restart: unless-stopped
+    volumes:
+      - nginx-certs:/etc/letsencrypt
+      - nginx-webroot:/var/www/certbot
+    entrypoint: /bin/sh -c "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"
+    networks:
+      - nexwatch
+
+  # ── Authelia (SSO) ────────────────────────────────────────────────────────
+  authelia:
+    image: authelia/authelia:latest
+    container_name: nexwatch-authelia
+    restart: unless-stopped
+    volumes:
+      - ./proxy/authelia:/config:ro
+      - authelia-data:/data
+    environment:
+      - AUTHELIA_JWT_SECRET=${AUTHELIA_JWT_SECRET}
+      - AUTHELIA_SESSION_SECRET=${AUTHELIA_SESSION_SECRET}
+      - AUTHELIA_STORAGE_ENCRYPTION_KEY=${AUTHELIA_STORAGE_ENCRYPTION_KEY}
+      - AUTHELIA_NOTIFIER_SMTP_HOST=${SMTP_HOST:-localhost}
+      - AUTHELIA_NOTIFIER_SMTP_PORT=${SMTP_PORT:-587}
+      - AUTHELIA_NOTIFIER_SMTP_USERNAME=${SMTP_USER:-}
+      - AUTHELIA_NOTIFIER_SMTP_PASSWORD=${SMTP_PASS:-}
+      - AUTHELIA_NOTIFIER_SMTP_SENDER=${SMTP_FROM:-nexwatch@example.com}
+      - TZ=${TZ:-UTC}
+    expose:
+      - "9091"
+    networks:
+      - nexwatch
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9091/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── Beszel Hub (infrastructure metrics) ───────────────────────────────────
+  beszel:
+    # Use the official image or build your rebranded fork:
+    # build:
+    #   context: ../beszel-main
+    #   dockerfile: Dockerfile
+    image: henrygd/beszel:latest
+    container_name: nexwatch-beszel
+    restart: unless-stopped
+    volumes:
+      - beszel-data:/beszel_data
+    environment:
+      - TZ=${TZ:-UTC}
+    expose:
+      - "8090"   # PocketBase HTTP — internal only
+      - "45876"  # Agent SSH tunnel port — must be reachable by monitored servers
+    ports:
+      # Agent port must be publicly reachable so monitored servers can connect
+      - "${BESZEL_AGENT_PORT:-45876}:45876"
+    networks:
+      - nexwatch
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8090/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── Uptime Kuma (HTTP/TCP/ping checks) ────────────────────────────────────
+  uptime-kuma:
+    # Use the official image or build your rebranded fork:
+    # build:
+    #   context: ../uptime-kuma-master
+    #   dockerfile: Dockerfile
+    image: louislam/uptime-kuma:2
+    container_name: nexwatch-uptime-kuma
+    restart: unless-stopped
+    volumes:
+      - kuma-data:/app/data
+    environment:
+      - TZ=${TZ:-UTC}
+      - UPTIME_KUMA_PORT=3001
+    expose:
+      - "3001"   # internal only — proxied by nginx under /uptime/
+    networks:
+      - nexwatch
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3001', r => process.exit(r.statusCode >= 500 ? 1 : 0))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # ── Uptime Bridge (Socket.IO → REST for overview page) ────────────────────
+  uptime-bridge:
+    build:
+      context: ./overview
+      dockerfile: Dockerfile.bridge
+    container_name: nexwatch-uptime-bridge
+    restart: unless-stopped
+    environment:
+      - KUMA_URL=http://uptime-kuma:3001
+      - KUMA_USER=${KUMA_ADMIN_USER:-admin}
+      - KUMA_PASS=${KUMA_ADMIN_PASS}
+      - PORT=4000
+    expose:
+      - "4000"
+    depends_on:
+      - uptime-kuma
+    networks:
+      - nexwatch
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

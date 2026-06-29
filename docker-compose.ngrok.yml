@@ -1,0 +1,21 @@
+# NexWatch — ngrok override
+# ─────────────────────────────────────────────────────────────────────────────
+# Publishes the portal on host port 5000 (plain HTTP) so ngrok can tunnel it.
+# ngrok terminates HTTPS itself, so we avoid the self-signed-cert friction.
+#
+# Usage:
+#   docker compose -f docker-compose.dev.yml -f docker-compose.ngrok.yml up -d
+#   ngrok http 5000
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  portal:
+    ports:
+      - "5000:5000"
+    environment:
+      # When tunneled, agent-install URLs should use the public ngrok host.
+      # Overridden at runtime by start-ngrok.sh once the tunnel URL is known.
+      - PUBLIC_DOMAIN=${PUBLIC_DOMAIN:-https://localhost}
+      # The agent tunnel can't go through the HTTP ngrok tunnel — it must reach
+      # Beszel's raw TCP :45876 directly. Set this to the host's public IP.
+      - AGENT_HUB=${AGENT_HUB:-14.96.208.58:45876}

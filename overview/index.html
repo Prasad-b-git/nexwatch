@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexWatch — Overview</title>
+  <style>
+    /* ─── NexWatch Design Tokens ──────────────────────────────────── */
+    :root {
+      --brand-blue:   #1a7bff;
+      --brand-blue2:  #0ea5e9;
+      --green:        #22c55e;
+      --red:          #ef4444;
+      --amber:        #f59e0b;
+      --bg:           #f0f4f9;
+      --surface:      #ffffff;
+      --border:       #dde3ed;
+      --text:         #1a2236;
+      --muted:        #6b7a99;
+      --radius:       0.6rem;
+      --shadow:       0 1px 4px rgba(0,0,0,0.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg:       #0d1117;
+        --surface:  #131c28;
+        --border:   #1e2d45;
+        --text:     #e2e8f0;
+        --muted:    #7a8caa;
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ─── Top Nav ─────────────────────────────────────────────────── */
+    nav {
+      display: flex; align-items: center; gap: 1rem;
+      padding: 0 1.5rem; height: 56px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .logo { display: flex; align-items: center; gap: .6rem; text-decoration: none; color: var(--text); font-weight: 700; font-size: 1.1rem; }
+    .logo svg { width: 32px; height: 32px; }
+    .logo .watch { color: var(--brand-blue); }
+    nav a.nav-link {
+      padding: .35rem .75rem; border-radius: var(--radius);
+      text-decoration: none; color: var(--muted); font-size: .875rem; font-weight: 500;
+      transition: background .15s, color .15s;
+    }
+    nav a.nav-link:hover, nav a.nav-link.active { background: #e8f1ff; color: var(--brand-blue); }
+    nav .spacer { flex: 1; }
+    .last-updated { font-size: .75rem; color: var(--muted); }
+
+    /* ─── Main Layout ─────────────────────────────────────────────── */
+    main { max-width: 1300px; margin: 0 auto; padding: 2rem 1.5rem; }
+    h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: .25rem; }
+    .subtitle { color: var(--muted); font-size: .9rem; margin-bottom: 2rem; }
+
+    /* ─── Summary Cards ───────────────────────────────────────────── */
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.25rem 1.5rem;
+      box-shadow: var(--shadow);
+    }
+    .card-label { font-size: .75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: .5rem; }
+    .card-value { font-size: 2rem; font-weight: 700; line-height: 1; }
+    .card-value.green { color: var(--green); }
+    .card-value.red   { color: var(--red); }
+    .card-value.amber { color: var(--amber); }
+    .card-sub { font-size: .8rem; color: var(--muted); margin-top: .3rem; }
+
+    /* ─── Section Headers ─────────────────────────────────────────── */
+    .section-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 2rem 0 1rem; padding-bottom: .5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-header h2 { font-size: 1.05rem; font-weight: 600; }
+    .section-header a { font-size: .8rem; color: var(--brand-blue); text-decoration: none; }
+    .section-header a:hover { text-decoration: underline; }
+
+    /* ─── Server Grid (Beszel) ────────────────────────────────────── */
+    .server-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .75rem; }
+    .server-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1rem 1.25rem;
+      box-shadow: var(--shadow); display: flex; flex-direction: column; gap: .6rem;
+    }
+    .server-card-header { display: flex; align-items: center; justify-content: space-between; }
+    .server-name { font-weight: 600; font-size: .95rem; }
+    .status-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .status-dot.up    { background: var(--green); box-shadow: 0 0 0 3px rgba(34,197,94,.2); }
+    .status-dot.down  { background: var(--red);   box-shadow: 0 0 0 3px rgba(239,68,68,.2); }
+    .status-dot.warn  { background: var(--amber);  box-shadow: 0 0 0 3px rgba(245,158,11,.2); }
+    .metrics-row { display: flex; gap: .75rem; }
+    .metric { flex: 1; }
+    .metric-label { font-size: .68rem; color: var(--muted); font-weight: 500; text-transform: uppercase; }
+    .metric-bar-wrap { height: 4px; background: var(--border); border-radius: 9999px; margin: 3px 0 2px; overflow: hidden; }
+    .metric-bar { height: 100%; border-radius: 9999px; background: var(--brand-blue); transition: width .4s; }
+    .metric-bar.warn  { background: var(--amber); }
+    .metric-bar.crit  { background: var(--red); }
+    .metric-val { font-size: .78rem; font-weight: 600; }
+
+    /* ─── Monitor List (Uptime Kuma) ──────────────────────────────── */
+    .monitor-list { display: flex; flex-direction: column; gap: .5rem; }
+    .monitor-row {
+      display: flex; align-items: center; gap: .75rem;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: .75rem 1rem;
+      box-shadow: var(--shadow);
+    }
+    .monitor-name { flex: 1; font-size: .9rem; font-weight: 500; }
+    .monitor-tag { font-size: .7rem; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: .3rem; padding: .15rem .45rem; }
+    .monitor-latency { font-size: .8rem; color: var(--muted); min-width: 52px; text-align: right; }
+    .uptime-pct { font-size: .8rem; font-weight: 600; min-width: 46px; text-align: right; }
+    .uptime-pct.green { color: var(--green); }
+    .uptime-pct.red   { color: var(--red); }
+    .uptime-pct.amber { color: var(--amber); }
+
+    /* ─── Error / loading states ──────────────────────────────────── */
+    .loading-msg { color: var(--muted); font-size: .9rem; padding: 1.5rem 0; text-align: center; }
+    .api-error   { color: var(--red);   font-size: .85rem; padding: .5rem 1rem; border: 1px solid var(--red); border-radius: var(--radius); background: rgba(239,68,68,.05); margin-bottom: 1rem; }
+
+    /* ─── Footer ──────────────────────────────────────────────────── */
+    footer { text-align: center; color: var(--muted); font-size: .75rem; padding: 2rem 0 3rem; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="logo">
+    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M32 4L56 14L56 36Q56 54 32 62Q8 54 8 36L8 14Z" fill="url(#g1)"/>
+      <polyline points="14,36 20,36 24,22 28,46 32,26 36,36 50,36" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <defs><linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#1a7bff"/><stop offset="100%" stop-color="#0ea5e9"/></linearGradient></defs>
+    </svg>
+    <span>Nex<span class="watch">Watch</span></span>
+  </a>
+  <a href="/" class="nav-link active">Overview</a>
+  <a href="http://localhost:8090/" class="nav-link" id="nav-infra">Infrastructure</a>
+  <a href="http://localhost:3001/" class="nav-link" id="nav-uptime">Uptime Checks</a>
+  <div class="spacer"></div>
+  <span class="last-updated" id="last-updated">Refreshing…</span>
+</nav>
+
+<main>
+  <h1>System Overview</h1>
+  <p class="subtitle" id="subtitle">Loading data from both monitoring engines…</p>
+
+  <div id="api-errors"></div>
+
+  <!-- ── Summary Cards ── -->
+  <div class="summary-grid">
+    <div class="card">
+      <div class="card-label">Servers Online</div>
+      <div class="card-value green" id="servers-up">—</div>
+      <div class="card-sub" id="servers-total">of — agents connected</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Monitors Up</div>
+      <div class="card-value green" id="monitors-up">—</div>
+      <div class="card-sub" id="monitors-total">of — checks passing</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Active Alerts</div>
+      <div class="card-value" id="alerts-count" style="color:var(--muted)">—</div>
+      <div class="card-sub">infra + uptime combined</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Avg CPU (all)</div>
+      <div class="card-value" id="avg-cpu" style="color:var(--muted)">—</div>
+      <div class="card-sub">across all online servers</div>
+    </div>
+  </div>
+
+  <!-- ── Infrastructure Section ── -->
+  <div class="section-header">
+    <h2>Infrastructure — Servers</h2>
+    <a href="http://localhost:8090/" target="_blank">Open full dashboard →</a>
+  </div>
+  <div id="infra-loading" class="loading-msg">Loading infrastructure metrics…</div>
+  <div class="server-grid" id="server-grid"></div>
+
+  <!-- ── Uptime Section ── -->
+  <div class="section-header">
+    <h2>Uptime — HTTP / TCP / Ping Checks</h2>
+    <a href="http://localhost:3001/" target="_blank">Open full dashboard →</a>
+  </div>
+  <div id="uptime-loading" class="loading-msg">Loading uptime monitors…</div>
+  <div class="monitor-list" id="monitor-list"></div>
+</main>
+
+<footer>
+  NexWatch &mdash; unified monitoring &mdash;
+  powered by <a href="https://github.com/henrygd/beszel" style="color:var(--brand-blue)">Beszel</a>
+  &amp; <a href="https://github.com/louislam/uptime-kuma" style="color:var(--brand-blue)">Uptime Kuma</a>
+  (MIT)
+</footer>
+
+<script>
+/**
+ * NexWatch Overview Page
+ *
+ * Fetches summary data from both engine APIs (proxied through nginx under
+ * the same origin) and renders a unified status view.
+ *
+ * Beszel API:     /infra/api/                (PocketBase REST)
+ * Uptime Kuma:    /uptime-api/              (lightweight JSON bridge — see proxy/uptime-api-bridge.js)
+ */
+
+// In production (sub-path proxy with correct BASE_PATH builds): use '/infra/api/' and '/uptime-api/'
+// In dev (direct port exposure): Beszel on :8090, bridge on /uptime-api/
+const DEV_MODE  = window.location.port === '443' || window.location.hostname === 'localhost';
+const INFRA_API  = DEV_MODE ? 'http://localhost:8090/api/' : '/infra/api/';
+const UPTIME_API = '/uptime-api/';
+const REFRESH_MS   = 30_000;
+
+function $id(id) { return document.getElementById(id); }
+
+function showError(msg) {
+  const el = document.createElement('div');
+  el.className = 'api-error';
+  el.textContent = msg;
+  $id('api-errors').appendChild(el);
+}
+
+function clearErrors() { $id('api-errors').innerHTML = ''; }
+
+function barClass(pct) {
+  if (pct >= 85) return 'crit';
+  if (pct >= 70) return 'warn';
+  return '';
+}
+
+function uptimePctClass(pct) {
+  if (pct >= 99) return 'green';
+  if (pct >= 95) return 'amber';
+  return 'red';
+}
+
+function renderServer(sys) {
+  const status = sys.status === 'up' ? 'up' : 'down';
+  const cpu  = Math.round(sys.info?.cpu ?? 0);
+  const mem  = Math.round(sys.info?.mp  ?? 0);   // memory percent
+  const disk = Math.round(sys.info?.dp  ?? 0);   // disk percent
+
+  return `
+    <div class="server-card">
+      <div class="server-card-header">
+        <span class="server-name">${esc(sys.name)}</span>
+        <span class="status-dot ${status}" title="${status}"></span>
+      </div>
+      <div class="metrics-row">
+        <div class="metric">
+          <div class="metric-label">CPU</div>
+          <div class="metric-bar-wrap"><div class="metric-bar ${barClass(cpu)}" style="width:${cpu}%"></div></div>
+          <div class="metric-val">${cpu}%</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">MEM</div>
+          <div class="metric-bar-wrap"><div class="metric-bar ${barClass(mem)}" style="width:${mem}%"></div></div>
+          <div class="metric-val">${mem}%</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">DISK</div>
+          <div class="metric-bar-wrap"><div class="metric-bar ${barClass(disk)}" style="width:${disk}%"></div></div>
+          <div class="metric-val">${disk}%</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderMonitor(m) {
+  const up     = m.active && m.heartbeat?.status === 1;
+  const down   = m.active && m.heartbeat?.status === 0;
+  const dotCls = up ? 'up' : (down ? 'down' : 'warn');
+  const pct    = (m.uptime_24h ?? 0) * 100;
+  const pctCls = uptimePctClass(pct);
+  const latency = m.heartbeat?.ping != null ? `${m.heartbeat.ping} ms` : '—';
+
+  return `
+    <div class="monitor-row">
+      <span class="status-dot ${dotCls}"></span>
+      <span class="monitor-name">${esc(m.name)}</span>
+      <span class="monitor-tag">${esc(m.type ?? 'http')}</span>
+      <span class="monitor-latency">${latency}</span>
+      <span class="uptime-pct ${pctCls}">${pct.toFixed(1)}%</span>
+    </div>`;
+}
+
+function esc(str) {
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function loadInfra() {
+  try {
+    // Beszel PocketBase: list systems collection
+    const r = await fetch(`${INFRA_API}collections/systems/records?perPage=200&sort=name`, {
+      headers: { 'Accept': 'application/json' },
+      credentials: 'include',
+    });
+    if (!r.ok) throw new Error(`Infra API ${r.status}`);
+    const data = await r.json();
+    const systems = data.items ?? [];
+
+    const up = systems.filter(s => s.status === 'up').length;
+    const cpuSum = systems.filter(s => s.status === 'up').reduce((a, s) => a + (s.info?.cpu ?? 0), 0);
+    const avgCpu = up > 0 ? Math.round(cpuSum / up) : 0;
+
+    $id('servers-up').textContent = up;
+    $id('servers-up').className = `card-value ${up === systems.length ? 'green' : 'red'}`;
+    $id('servers-total').textContent = `of ${systems.length} agents connected`;
+    $id('avg-cpu').textContent = up > 0 ? `${avgCpu}%` : '—';
+    $id('avg-cpu').style.color = avgCpu >= 85 ? 'var(--red)' : avgCpu >= 70 ? 'var(--amber)' : 'var(--green)';
+
+    $id('infra-loading').style.display = 'none';
+    $id('server-grid').innerHTML = systems.map(renderServer).join('');
+
+    return { total: systems.length, down: systems.length - up };
+  } catch (e) {
+    $id('infra-loading').textContent = 'Could not load infrastructure data. Check /infra/ directly.';
+    showError(`Infrastructure API error: ${e.message}`);
+    return { total: 0, down: 0 };
+  }
+}
+
+async function loadUptime() {
+  try {
+    // Uptime API bridge returns { monitors: [...] }
+    const r = await fetch(`${UPTIME_API}monitors`, { credentials: 'include' });
+    if (!r.ok) throw new Error(`Uptime API ${r.status}`);
+    const data = await r.json();
+    const monitors = (data.monitors ?? []).filter(m => m.active !== false);
+
+    const up   = monitors.filter(m => m.heartbeat?.status === 1).length;
+    const down = monitors.filter(m => m.heartbeat?.status === 0).length;
+
+    $id('monitors-up').textContent = up;
+    $id('monitors-up').className = `card-value ${down === 0 ? 'green' : 'red'}`;
+    $id('monitors-total').textContent = `of ${monitors.length} checks passing`;
+
+    $id('uptime-loading').style.display = 'none';
+    $id('monitor-list').innerHTML = monitors.map(renderMonitor).join('');
+
+    return { total: monitors.length, down };
+  } catch (e) {
+    $id('uptime-loading').textContent = 'Could not load uptime data. Check /uptime/ directly.';
+    showError(`Uptime API error: ${e.message}`);
+    return { total: 0, down: 0 };
+  }
+}
+
+async function refresh() {
+  clearErrors();
+  const now = new Date().toLocaleTimeString();
+  $id('last-updated').textContent = `Refreshing…`;
+
+  const [infra, uptime] = await Promise.all([loadInfra(), loadUptime()]);
+
+  const totalDown = infra.down + uptime.down;
+  $id('alerts-count').textContent = totalDown;
+  $id('alerts-count').style.color = totalDown === 0 ? 'var(--green)' : 'var(--red)';
+
+  const statusLine = totalDown === 0
+    ? `All ${infra.total} servers and ${uptime.total} monitors are healthy`
+    : `${infra.down} server(s) down, ${uptime.down} monitor(s) failing`;
+  $id('subtitle').textContent = statusLine;
+  $id('last-updated').textContent = `Updated ${now}`;
+}
+
+// Initial load + periodic refresh
+refresh();
+setInterval(refresh, REFRESH_MS);
+</script>
+</body>
+</html>

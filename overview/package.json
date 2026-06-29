@@ -1,0 +1,17 @@
+{
+  "name": "nexwatch-uptime-bridge",
+  "version": "1.0.0",
+  "description": "NexWatch — Socket.IO → REST bridge for Uptime Kuma",
+  "main": "uptime-api-bridge.js",
+  "scripts": {
+    "start": "node uptime-api-bridge.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io-client": "^4.7.5"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

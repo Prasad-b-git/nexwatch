@@ -1,0 +1,121 @@
+# NexWatch — LOCAL DEV compose (single unified portal)
+# ─────────────────────────────────────────────────────────────────────────────
+# The "portal" service is the ONE dashboard. It pulls from Beszel + Kuma
+# server-side and serves a single custom UI. Beszel & Kuma run headless as data
+# sources (their UIs are still reachable on :8090/:3001 for admin/debug, but the
+# product is the portal at https://localhost/).
+#
+#   docker compose -f docker-compose.dev.yml up -d --build
+# ─────────────────────────────────────────────────────────────────────────────
+
+networks:
+  nexwatch:
+    driver: bridge
+
+volumes:
+  beszel-data:
+  kuma-data:
+  portal-data:
+
+services:
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: nexwatch-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./proxy/conf.d/nexwatch-dev.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./proxy/selfsigned.crt:/etc/nginx/certs/selfsigned.crt:ro
+      - ./proxy/selfsigned.key:/etc/nginx/certs/selfsigned.key:ro
+    depends_on:
+      - portal
+    networks:
+      - nexwatch
+
+  # ── One-shot: ensure the Beszel superuser the portal logs in with exists ─
+  # Beszel can't self-provision an admin like Kuma can, so we upsert one.
+  beszel-init:
+    image: henrygd/beszel:latest
+    container_name: nexwatch-beszel-init
+    volumes:
+      - beszel-data:/beszel_data
+    entrypoint: ["/beszel", "superuser", "upsert", "${BESZEL_EMAIL:-admin@nexwatch.local}", "${BESZEL_PASSWORD:-nexwatchadmin}"]
+    networks:
+      - nexwatch
+    restart: "no"
+
+  # ── The unified portal (single dashboard) ───────────────────────────────
+  portal:
+    build:
+      context: ./portal
+      dockerfile: Dockerfile
+    container_name: nexwatch-portal
+    restart: unless-stopped
+    environment:
+      - PORT=5000
+      # Portal's own single login (the ONLY credentials users ever see)
+      - PORTAL_USER=${PORTAL_USER:-admin}
+      - PORTAL_PASS=${PORTAL_PASS:-nexwatch}
+      - PORTAL_SECRET=${PORTAL_SECRET:-dev-secret-change-me}
+      - PUBLIC_DOMAIN=${PUBLIC_DOMAIN:-https://localhost}
+      # Engine credentials — kept server-side, never exposed to the browser
+      - BESZEL_URL=http://beszel:8090
+      - BESZEL_EMAIL=${BESZEL_EMAIL:-admin@nexwatch.local}
+      - BESZEL_PASSWORD=${BESZEL_PASSWORD:-nexwatchadmin}
+      - KUMA_URL=http://uptime-kuma:3001
+      - KUMA_USER=${KUMA_ADMIN_USER:-admin}
+      - KUMA_PASS=${KUMA_ADMIN_PASS:-admin123}
+      - REFRESH_MS=10000
+      - PORTAL_DATA_DIR=/data
+    volumes:
+      - portal-data:/data
+    expose:
+      - "5000"
+    depends_on:
+      - beszel
+      - uptime-kuma
+    networks:
+      - nexwatch
+
+  # ── Beszel hub (INVISIBLE engine — no web UI exposed) ────────────────────
+  # Port 8090 (its dashboard) is NOT published; only the portal reaches it on
+  # the internal Docker network. Port 45876 stays open for real agents.
+  beszel:
+    image: henrygd/beszel:latest
+    container_name: nexwatch-beszel
+    restart: unless-stopped
+    volumes:
+      - beszel-data:/beszel_data
+    environment:
+      - TZ=UTC
+      # Serve the Beszel SPA under /beszel-app so the portal can embed its
+      # charts in an iframe without absolute-asset-path collisions.
+      - APP_URL=${BESZEL_APP_URL:-http://localhost:5000/beszel-app}
+    expose:
+      - "8090"          # internal only — never published to host
+    ports:
+      - "45876:45876"   # agent tunnel (monitored servers connect here)
+    networks:
+      - nexwatch
+
+  # ── Uptime Kuma (INVISIBLE engine — no web UI exposed) ───────────────────
+  # Port 3001 (its dashboard) is NOT published; only the portal reaches it.
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    container_name: nexwatch-uptime-kuma
+    restart: unless-stopped
+    volumes:
+      - kuma-data:/app/data
+      # Pre-seed SQLite choice so Kuma skips its setup-database step and boots
+      # straight to the app, letting the portal auto-provision the admin.
+      - ./portal/kuma-db-config.json:/app/data/db-config.json:ro
+    environment:
+      - TZ=UTC
+    expose:
+      - "3001"          # internal only — never published to host
+    networks:
+      - nexwatch

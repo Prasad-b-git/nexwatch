@@ -1,0 +1,21 @@
+{
+  "name": "nexwatch-portal",
+  "version": "1.0.0",
+  "description": "NexWatch — unified monitoring portal (single dashboard over Beszel + Uptime Kuma)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.6",
+    "express": "^4.19.2",
+    "http-proxy-middleware": "^2.0.6",
+    "nodemailer": "^6.9.14",
+    "pocketbase": "^0.21.5",
+    "socket.io-client": "^4.7.5"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

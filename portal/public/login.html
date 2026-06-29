@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexWatch — Sign in</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
+    .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 2.25rem 2rem; width: 100%; max-width: 360px; }
+    .login-brand { display: flex; align-items: center; gap: .6rem; justify-content: center; margin-bottom: 1.75rem; font-size: 1.4rem; font-weight: 700; }
+    .login-brand svg { width: 38px; height: 38px; }
+    .login-brand b { color: var(--brand); }
+    .login-card label { display: block; font-size: .78rem; font-weight: 600; color: var(--muted); margin: 1rem 0 .35rem; text-transform: uppercase; letter-spacing: .03em; }
+    .login-card input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: .65rem .8rem; color: var(--text); font-size: .95rem; font-family: inherit; }
+    .login-card input:focus { outline: none; border-color: var(--brand); }
+    .login-btn { width: 100%; margin-top: 1.5rem; background: var(--brand); color: #fff; border: none; border-radius: 8px; padding: .75rem; font-size: .95rem; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .login-btn:hover { background: var(--brand2); }
+    .login-err { color: var(--red); font-size: .82rem; margin-top: 1rem; text-align: center; min-height: 1em; }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <form class="login-card" id="login-form">
+      <div class="login-brand">
+        <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <path d="M32 4L56 14L56 36Q56 54 32 62Q8 54 8 36L8 14Z" fill="url(#g)"/>
+          <polyline points="14,36 20,36 24,22 28,46 32,26 36,36 50,36" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a7bff"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs>
+        </svg>
+        <span>Nex<b>Watch</b></span>
+      </div>
+      <label for="user">Username</label>
+      <input id="user" name="user" autocomplete="username" autofocus required />
+      <label for="pass">Password</label>
+      <input id="pass" name="pass" type="password" autocomplete="current-password" required />
+      <button class="login-btn" type="submit">Sign in</button>
+      <div class="login-err" id="err"></div>
+    </form>
+  </div>
+  <script>
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = document.getElementById("err");
+      err.textContent = "";
+      try {
+        const r = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user: document.getElementById("user").value,
+            pass: document.getElementById("pass").value,
+          }),
+        });
+        if (r.ok) { window.location.href = "/"; }
+        else { const d = await r.json().catch(() => ({})); err.textContent = d.error || "Login failed"; }
+      } catch (e) { err.textContent = "Network error"; }
+    });
+  </script>
+</body>
+</html>

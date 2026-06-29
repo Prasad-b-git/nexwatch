@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexWatch — Unified Monitoring</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+
+<!-- ── Top navigation ─────────────────────────────────────────────────── -->
+<nav class="topnav">
+  <a href="/" class="brand">
+    <svg viewBox="0 0 64 64" class="brand-icon" xmlns="http://www.w3.org/2000/svg">
+      <path d="M32 4L56 14L56 36Q56 54 32 62Q8 54 8 36L8 14Z" fill="url(#g)"/>
+      <polyline points="14,36 20,36 24,22 28,46 32,26 36,36 50,36" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a7bff"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient></defs>
+    </svg>
+    <span>Nex<b>Watch</b></span>
+  </a>
+  <div class="nav-tabs">
+    <button class="nav-tab active" data-view="servers">Servers</button>
+    <button class="nav-tab" data-view="alerts">Alerts <span id="alerts-badge" class="badge hidden">0</span></button>
+    <button class="nav-tab" data-view="settings">Settings</button>
+  </div>
+  <div class="nav-right">
+    <button class="btn btn-primary" id="btn-add-server">+ Add Server</button>
+    <span id="source-beszel" class="source-pill" title="Infrastructure engine">Infra ●</span>
+    <span id="source-kuma" class="source-pill" title="Uptime engine">Uptime ●</span>
+    <span id="last-updated" class="updated">—</span>
+    <button class="btn btn-ghost" id="btn-logout" title="Sign out">Logout</button>
+  </div>
+</nav>
+
+<main class="container">
+
+  <!-- ── Summary cards ──────────────────────────────────────────────── -->
+  <section class="summary">
+    <div class="card stat">
+      <div class="stat-label">Servers Online</div>
+      <div class="stat-value" id="s-servers">—</div>
+      <div class="stat-sub" id="s-servers-sub">—</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-label">Uptime Checks</div>
+      <div class="stat-value" id="s-monitors">—</div>
+      <div class="stat-sub" id="s-monitors-sub">—</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-label">Active Alerts</div>
+      <div class="stat-value" id="s-alerts">—</div>
+      <div class="stat-sub">infra + uptime combined</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-label">Avg CPU (online)</div>
+      <div class="stat-value" id="s-cpu">—</div>
+      <div class="stat-sub">across all online servers</div>
+    </div>
+    <div class="card stat">
+      <div class="stat-label">Total Storage</div>
+      <div class="stat-value" id="s-storage">—</div>
+      <div class="stat-sub" id="s-storage-sub">across all servers</div>
+    </div>
+  </section>
+
+  <!-- ── Banner for source/connection errors ────────────────────────── -->
+  <div id="banner" class="banner hidden"></div>
+
+  <!-- ── Servers view: one card per server, infra + uptime together ─── -->
+  <section id="view-servers">
+    <div class="section-title">
+      <h2>Servers</h2>
+      <span class="hint">Each card shows infrastructure metrics <b>and</b> uptime checks for that server</span>
+    </div>
+    <div id="server-grid" class="server-grid">
+      <div class="loading">Loading unified data…</div>
+    </div>
+
+    <!-- Monitors that didn't match any server -->
+    <div id="unmatched-wrap" class="hidden">
+      <div class="section-title">
+        <h2>Other Monitors</h2>
+        <span class="hint">Uptime checks not linked to a server (tag a monitor with the server's name to link it)</span>
+      </div>
+      <div id="unmatched-list" class="monitor-rows"></div>
+    </div>
+  </section>
+
+  <!-- ── Alerts view: active + history ──────────────────────────────── -->
+  <section id="view-alerts" class="hidden">
+    <div class="section-title"><h2>Active Alerts</h2></div>
+    <div id="alerts-list" class="alerts-list"></div>
+
+    <div class="section-title" style="margin-top:2rem">
+      <h2>Alert History</h2>
+      <span class="hint">Past threshold breaches &amp; agent-down events (most recent first)</span>
+    </div>
+    <div id="alert-history" class="card" style="padding:0; overflow:hidden">
+      <div class="loading">Loading history…</div>
+    </div>
+  </section>
+
+  <!-- ── Charts view: native metric history graphs ──────────────────── -->
+  <section id="view-charts" class="hidden">
+    <div class="charts-bar">
+      <button class="btn btn-ghost" id="charts-back">← Back to servers</button>
+      <span class="charts-title" id="charts-title">Metrics</span>
+      <span class="spacer" style="flex:1"></span>
+      <div class="range-tabs" id="range-tabs">
+        <button class="range-tab active" data-range="1h">1h</button>
+        <button class="range-tab" data-range="12h">12h</button>
+        <button class="range-tab" data-range="24h">24h</button>
+        <button class="range-tab" data-range="1w">1w</button>
+      </div>
+    </div>
+    <div id="charts-grid" class="charts-grid">
+      <div class="loading">Loading metrics…</div>
+    </div>
+  </section>
+
+  <!-- ── Settings view: SMTP email alerts ───────────────────────────── -->
+  <section id="view-settings" class="hidden">
+    <div class="section-title">
+      <h2>Email Alerts (SMTP)</h2>
+      <span class="hint">Configures both engines at once — infrastructure &amp; uptime alerts will be emailed</span>
+    </div>
+
+    <div class="card settings-card">
+      <div class="settings-grid">
+        <div class="full">
+          <label>Provider preset</label>
+          <select id="smtp-preset">
+            <option value="gmail">Gmail / Google Workspace</option>
+            <option value="custom">Custom SMTP</option>
+          </select>
+          <p class="field-hint" id="gmail-hint">
+            Gmail requires an <b>App Password</b> (not your normal password).
+            Enable 2-Step Verification, then create one at
+            <a href="https://myaccount.google.com/apppasswords" target="_blank">myaccount.google.com/apppasswords</a>.
+          </p>
+        </div>
+
+        <div>
+          <label>SMTP host</label>
+          <input id="smtp-host" placeholder="smtp.gmail.com" />
+        </div>
+        <div>
+          <label>Port</label>
+          <input id="smtp-port" value="587" />
+        </div>
+
+        <div>
+          <label>Username (email)</label>
+          <input id="smtp-username" placeholder="you@gmail.com" autocomplete="off" />
+        </div>
+        <div>
+          <label>Password / App Password</label>
+          <input id="smtp-password" type="password" placeholder="16-char app password" autocomplete="off" />
+        </div>
+
+        <div>
+          <label>From address</label>
+          <input id="smtp-from" placeholder="you@gmail.com" />
+        </div>
+        <div>
+          <label>Send alerts to</label>
+          <input id="smtp-to" placeholder="ops@yourcompany.com" />
+        </div>
+
+        <div class="full">
+          <label class="chk"><input type="checkbox" id="smtp-tls" /> Use implicit TLS (check this only for port 465; leave unchecked for 587/STARTTLS)</label>
+        </div>
+      </div>
+
+      <!-- Email template customization -->
+      <div class="section-title" style="margin-top:1.5rem;margin-bottom:.5rem">
+        <h2 style="font-size:.95rem">Email Template</h2>
+        <span class="hint">Branded HTML alert emails — customize below</span>
+      </div>
+      <div class="settings-grid">
+        <div>
+          <label>Subject prefix</label>
+          <input id="tpl-prefix" placeholder="[NexWatch]" />
+        </div>
+        <div>
+          <label>Accent color</label>
+          <input id="tpl-accent" type="color" value="#1a7bff" style="height:42px;padding:.2rem" />
+        </div>
+        <div class="full">
+          <label>Footer text</label>
+          <input id="tpl-footer" placeholder="You are receiving this because you manage servers in NexWatch." />
+        </div>
+      </div>
+
+      <div class="settings-actions">
+        <button class="btn btn-ghost" id="smtp-verify">Test connection</button>
+        <button class="btn btn-ghost" id="smtp-test">Send test email</button>
+        <button class="btn btn-primary" id="smtp-save">Save settings</button>
+      </div>
+      <div class="settings-status" id="smtp-status"></div>
+    </div>
+
+    <!-- Global default alert rules -->
+    <div class="section-title" style="margin-top:2rem">
+      <h2>Default Alert Rules</h2>
+      <span class="hint">Apply these thresholds to <b>all</b> servers at once</span>
+    </div>
+    <div class="card settings-card">
+      <p class="field-hint" style="margin-top:0">
+        Sets the same CPU/Memory/Disk/Agent-down rules on every server. You can
+        still override per-server with the "Alerts" button on each card.
+      </p>
+      <div id="global-alert-rows"></div>
+      <div class="settings-actions">
+        <button class="btn btn-primary" id="global-alerts-save">Apply to all servers</button>
+      </div>
+      <div class="settings-status" id="global-alerts-status"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  NexWatch — one portal. Infrastructure &amp; uptime monitoring, unified.
+</footer>
+
+<!-- ── Add Server modal ───────────────────────────────────────────────── -->
+<div class="modal-overlay hidden" id="modal-add-server">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Add Server</h3>
+      <button class="modal-close" data-close>&times;</button>
+    </div>
+    <div class="modal-body">
+      <label>Server name</label>
+      <input id="srv-name" placeholder="prod-01" />
+      <label>Host / IP</label>
+      <input id="srv-host" placeholder="10.0.1.10" />
+      <div class="row2">
+        <div>
+          <label>Agent port</label>
+          <input id="srv-port" value="45876" />
+        </div>
+        <div>
+          <label>Odoo domain (optional)</label>
+          <input id="srv-odoo" placeholder="erp.example.com" />
+        </div>
+      </div>
+      <label class="chk"><input type="checkbox" id="srv-checks" checked /> Also create standard uptime checks (Odoo HTTP, nginx 443, Postgres, ping)</label>
+
+      <div class="install-box hidden" id="install-box">
+        <div class="install-title">✓ Server registered. Run this on the server to install the agent:</div>
+        <pre id="install-cmd"></pre>
+        <button class="btn btn-ghost" id="copy-cmd">Copy command</button>
+      </div>
+      <div class="modal-err" id="srv-err"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>Close</button>
+      <button class="btn btn-primary" id="srv-submit">Add Server</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Alert rules modal (per server) ─────────────────────────────────── -->
+<div class="modal-overlay hidden" id="modal-alerts">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Alert Rules — <span id="alerts-server"></span></h3>
+      <button class="modal-close" data-close>&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="field-hint" style="margin-top:0">
+        Email an alert when a metric stays above the threshold for the set duration.
+        Emails use the SMTP you configured in Settings.
+      </p>
+      <div id="alert-rows"></div>
+      <div class="modal-err" id="alerts-err"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>Close</button>
+      <button class="btn btn-primary" id="alerts-save">Save Alert Rules</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Uninstall-agent modal (shown after Remove) ─────────────────────── -->
+<div class="modal-overlay hidden" id="modal-uninstall">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Server removed — clean up the agent</h3>
+      <button class="modal-close" data-close>&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="field-hint" style="margin-top:0">
+        <b id="uninstall-server"></b> was unregistered from monitoring, but the agent
+        is still running on the server itself. Run this on that server to remove it:
+      </p>
+      <div class="install-box" style="margin-top:1rem">
+        <pre id="uninstall-cmd"></pre>
+        <button class="btn btn-ghost" id="copy-uninstall">Copy command</button>
+      </div>
+      <p class="field-hint">
+        (If the box is already gone or unreachable, you can ignore this — the agent
+        only dials out and does nothing once the hub no longer knows it.)
+      </p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-primary" data-close>Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Add Check modal (per server) ───────────────────────────────────── -->
+<div class="modal-overlay hidden" id="modal-add-check">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Add Check — <span id="chk-server"></span></h3>
+      <button class="modal-close" data-close>&times;</button>
+    </div>
+    <div class="modal-body">
+      <label>Check name</label>
+      <input id="chk-name" placeholder="prod-01 — Odoo Web" />
+      <label>Type</label>
+      <select id="chk-type">
+        <option value="http">HTTP (URL + keyword)</option>
+        <option value="port">TCP port</option>
+        <option value="ping">Ping</option>
+      </select>
+      <div id="chk-http-fields">
+        <label>URL</label>
+        <input id="chk-url" placeholder="https://erp.example.com/web/login" />
+        <label>Keyword (optional)</label>
+        <input id="chk-keyword" placeholder="Odoo" />
+      </div>
+      <div id="chk-port-fields" class="hidden">
+        <div class="row2">
+          <div><label>Hostname/IP</label><input id="chk-host" /></div>
+          <div><label>Port</label><input id="chk-port" value="443" /></div>
+        </div>
+      </div>
+      <div id="chk-ping-fields" class="hidden">
+        <label>Hostname/IP</label><input id="chk-ping-host" />
+      </div>
+      <div class="modal-err" id="chk-err"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>Close</button>
+      <button class="btn btn-primary" id="chk-submit">Add Check</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

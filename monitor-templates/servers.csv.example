@@ -1,0 +1,6 @@
+# NexWatch — Server list for bulk-import.sh
+# Format: server_name,odoo_domain,server_ip
+# Lines starting with # are comments.
+prod-01,erp.example.com,10.0.1.10
+prod-02,erp2.example.com,10.0.1.11
+prod-03,erp3.example.com,10.0.1.12
